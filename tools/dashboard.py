@@ -411,16 +411,26 @@ setInterval(refresh, 5000);
 """
 
 
+STATE_MARKERS = {
+    "UP": "[ UP ]",
+    "STARTING": "[WAIT]",
+    "DEGRADED": "[DEG ]",
+    "STOPPED": "[STOP]",
+    "DOWN": "[DOWN]",
+}
+
+
 def render_card(status: dict, progress: dict) -> str:
     lab = LAB_BY_ID[status["id"]]
     state = status["state"]
+    marker = STATE_MARKERS.get(state, state)
 
     services = "".join(
         f'<span class="svc {"on" if s["running"] else "off"}" title="{html.escape(s["health"])}">'
         f'{html.escape(s["name"])}</span>'
         for s in status["services"]
     )
-    endpoints = " ".join(
+    endpoints = "".join(
         f'<a class="{"on" if p["up"] else "off"}" href="{html.escape(p["url"])}" target="_blank" rel="noreferrer">'
         f'{html.escape(p["label"])}</a>'
         for p in status["probes"]
@@ -439,28 +449,37 @@ def render_card(status: dict, progress: dict) -> str:
             f'{i + 1}. {html.escape(name)}</label>'
         )
     checks = "".join(check_items)
+    done = status["progress"]["done"]
+    total = status["progress"]["total"]
 
     return f"""
     <section class="lab" id="lab-{lab['id']}">
-      <header><h2>{html.escape(lab['level'])} · {html.escape(lab['name'])}</h2>
-        <span class="badge {state}">{state}</span></header>
-      <div class="row"><span class="muted">Services</span> <div class="services">{services}</div></div>
-      <div class="row"><span class="muted">Endpoints</span> <div class="endpoints">{endpoints}</div></div>
-      <div class="row"><span class="muted">Credentials</span> {credentials}</div>
-      <div class="row"><span class="muted">Docs</span>
-        <a href="/docs/{lab['id']}">SCOPE</a> ·
-        <a href="/writeups/{lab['id']}">Writeups</a> ·
-        <span class="muted">verify</span> <code>{html.escape(lab['verify'])}</code></div>
-      <form class="actions" method="post" action="/action">
-        <input type="hidden" name="lab" value="{lab['id']}">
-        <button name="action" value="start">Start</button>
-        <button name="action" value="stop">Stop</button>
-        <button name="action" value="reset"
-          onclick="return confirm('Reset {lab['id']}? Xoá container và dữ liệu của lab này.')">Reset</button>
-      </form>
-      <div class="row"><span class="muted">Progress</span>
-        <span class="done">{status['progress']['done']}</span>/{status['progress']['total']}</div>
-      <div class="progress">{checks}</div>
+      <div class="lab-head">
+        <span class="tag">[ {html.escape(lab['level'])} ]</span>
+        <span class="lab-name">{html.escape(lab['name'])}</span>
+        <span class="fill"></span>
+        <span class="badge {state}">{marker}</span>
+      </div>
+      <div class="line"><span class="k">containers</span><span class="v services">{services}</span></div>
+      <div class="line"><span class="k">endpoints</span><span class="v endpoints">{endpoints}</span></div>
+      <div class="line"><span class="k">creds</span><span class="v">{credentials}</span></div>
+      <div class="line"><span class="k">docs</span><span class="v"><a href="/docs/{lab['id']}">SCOPE</a>
+        <a href="/writeups/{lab['id']}">writeups</a>
+        <span class="muted">verify</span> <code>{html.escape(lab['verify'])}</code></span></div>
+      <div class="line"><span class="k">actions</span><div class="v">
+        <form class="actions" method="post" action="/action">
+          <input type="hidden" name="lab" value="{lab['id']}">
+          <button name="action" value="start">start</button>
+          <button name="action" value="stop">stop</button>
+          <button name="action" value="reset"
+            onclick="return confirm('Reset {lab['id']}? Xoá container và dữ liệu của lab này.')">reset</button>
+        </form>
+      </div></div>
+      <div class="line"><span class="k">progress</span><span class="v">
+        <span class="bar" data-done="{done}" data-total="{total}"></span>
+        <span class="done">{done}</span>/<span class="total">{total}</span>
+      </span></div>
+      <div class="progress-list">{checks}</div>
     </section>"""
 
 
@@ -468,12 +487,17 @@ def render_page(message: str = "") -> str:
     statuses = collect_status()
     progress = load_progress()
     cards = "".join(render_card(status, progress) for status in statuses)
+    up = sum(1 for status in statuses if status["state"] == "UP")
     msg = f'<div class="msg">{html.escape(message)}</div>' if message else ""
     return f"""<!doctype html>
 <html lang="vi">
-<head><meta charset="utf-8"><title>GraphQL SecLab</title><style>{CSS}</style></head>
+<head><meta charset="utf-8"><title>graphql-seclab</title><style>{CSS}</style></head>
 <body>
-<header><h1>GraphQL SecLab</h1>{msg}</header>
+<header class="top">
+  <div class="prompt"><span class="path">graphql-seclab:~$</span> <span class="cmd">dashboard</span><span class="cursor"></span></div>
+  <div class="subline">compose=graphql-seclab  labs={len(statuses)}  up={up}  time={time.strftime('%H:%M:%S')}</div>
+  {msg}
+</header>
 <main>{cards}</main>
 <script>{JS}</script>
 </body></html>"""
@@ -481,10 +505,16 @@ def render_page(message: str = "") -> str:
 
 DOC_PAGE = """<!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><title>{title}</title>
-<style>body{{margin:0;background:#0f1115;color:#e6e6e6;font-family:ui-monospace,Menlo,monospace}}
-header{{padding:16px 24px;border-bottom:1px solid #2a2f3a}}a{{color:#7fb2ff;text-decoration:none}}
-pre{{padding:24px;white-space:pre-wrap;line-height:1.5;font-size:13px}}</style></head>
-<body><header><a href="/">← dashboard</a> &nbsp; {title}</header><pre>{body}</pre></body></html>"""
+<style>
+html{{background:#070a07}}
+body{{margin:0;background:#070a07;color:#a8b5a8;font-size:13px;line-height:1.6;
+     font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}}
+header{{padding:14px 24px;border-bottom:1px solid #1d2a1d;color:#5f6f5f;font-size:12px}}
+a{{color:#9dbf9d;text-decoration:none}}
+a:hover{{color:#86c986;text-decoration:underline;text-underline-offset:3px}}
+pre{{padding:20px 24px;white-space:pre-wrap;word-break:break-word;max-width:1000px}}
+</style></head>
+<body><header><a href="/">[ back to dashboard ]</a>  {title}</header><pre>{body}</pre></body></html>"""
 
 
 class DashboardHandler(BaseHTTPRequestHandler):
