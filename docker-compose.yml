@@ -1,0 +1,131 @@
+name: graphql-seclab
+
+services:
+  postgres-l1:
+    image: postgres:16-alpine
+    profiles: ["l1"]
+    environment:
+      POSTGRES_USER: seclab
+      POSTGRES_PASSWORD: seclab
+      POSTGRES_DB: seclab
+    volumes:
+      - pgdata-l1:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U seclab -d seclab"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  l1-app:
+    profiles: ["l1"]
+    build: ./services/l1
+    ports:
+      - "127.0.0.1:4001:4000"
+    environment:
+      DATABASE_URL: postgresql://seclab:seclab@postgres-l1:5432/seclab
+      JWT_SECRET: acme-local-secret
+    depends_on:
+      postgres-l1:
+        condition: service_healthy
+
+  postgres-l2:
+    image: postgres:16-alpine
+    profiles: ["l2"]
+    environment:
+      POSTGRES_USER: seclab
+      POSTGRES_PASSWORD: seclab
+      POSTGRES_DB: seclab
+    volumes:
+      - pgdata-l2:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U seclab -d seclab"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  redis-l2:
+    image: redis:7-alpine
+    profiles: ["l2"]
+
+  mailpit-l2:
+    image: axllent/mailpit
+    profiles: ["l2"]
+    ports:
+      - "127.0.0.1:8026:8025"
+
+  internal-api:
+    build: ./services/internal-api
+    profiles: ["l2"]
+
+  l2-app:
+    profiles: ["l2"]
+    build: ./services/l2
+    ports:
+      - "127.0.0.1:4002:4000"
+    environment:
+      DATABASE_URL: postgresql://seclab:seclab@postgres-l2:5432/seclab
+      REDIS_URL: redis://redis-l2:6379
+      SMTP_HOST: mailpit-l2
+      SMTP_PORT: "1025"
+      JWT_SECRET: saas-local-secret
+      UPLOADS_DIR: /app/uploads
+    depends_on:
+      postgres-l2:
+        condition: service_healthy
+      redis-l2:
+        condition: service_started
+      mailpit-l2:
+        condition: service_started
+
+  identity-api:
+    profiles: ["l3"]
+    build: ./services/l3/identity
+    environment:
+      JWT_SECRET: l3-shared-secret
+
+  admin-api:
+    profiles: ["l3"]
+    build: ./services/l3/admin
+
+  gateway-l3:
+    profiles: ["l3"]
+    build: ./services/l3/gateway
+    ports:
+      - "127.0.0.1:4003:4000"
+    environment:
+      IDENTITY_URL: http://identity-api:4101
+      ADMIN_URL: http://admin-api:9001
+      JWT_SECRET: l3-shared-secret
+    depends_on:
+      - identity-api
+      - admin-api
+
+  case01-app:
+    profiles: ["case01"]
+    build: ./services/case01/app
+    ports:
+      - "127.0.0.1:4004:4000"
+    environment:
+      SESSION_SECRET: buildgrid-session-secret
+      JWT_SECRET: buildgrid-jwt-secret
+
+  case01-bin:
+    profiles: ["case01"]
+    build: ./services/case01/bin
+    ports:
+      - "127.0.0.1:8030:8030"
+
+  case01-bot:
+    profiles: ["case01"]
+    build: ./services/case01/bot
+    ports:
+      - "127.0.0.1:8031:8031"
+    environment:
+      SESSION_SECRET: buildgrid-session-secret
+      VICTIM_ID: "1"
+    depends_on:
+      - case01-app
+
+volumes:
+  pgdata-l1:
+  pgdata-l2:

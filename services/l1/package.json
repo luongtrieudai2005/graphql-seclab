@@ -1,0 +1,14 @@
+{
+  "name": "seclab-l1-startup",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/index.js"
+  },
+  "dependencies": {
+    "graphql": "17.1.0",
+    "graphql-yoga": "6.2.0",
+    "pg": "8.23.1"
+  }
+}

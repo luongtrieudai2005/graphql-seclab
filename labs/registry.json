@@ -1,0 +1,106 @@
+{
+  "labs": [
+    {
+      "id": "l1",
+      "name": "Acme Startup",
+      "level": "L1",
+      "profile": "l1",
+      "services": ["l1-app", "postgres-l1"],
+      "volumes": ["graphql-seclab_pgdata-l1"],
+      "docs": "labs/l1-startup/SCOPE.md",
+      "writeups": "labs/l1-startup/writeups.md",
+      "verify": "tools/l1/verify.py",
+      "challenges": [
+        "Introspection trên dev endpoint",
+        "Field suggestion",
+        "IDOR user object",
+        "Thiếu auth ở admin query",
+        "SQL injection",
+        "OTP alias batching",
+        "Mass assignment role",
+        "JWT alg none",
+        "Path traversal",
+        "Debug endpoint"
+      ],
+      "credentials": [
+        { "user": "alice", "pass": "alice123", "note": "có MFA" },
+        { "user": "bob", "pass": "bob123" }
+      ],
+      "endpoints": [
+        { "label": "GraphQL", "url": "http://localhost:4001/graphql" },
+        { "label": "Dev / GraphiQL", "url": "http://localhost:4001/graphql/dev" }
+      ]
+    },
+    {
+      "id": "l2",
+      "name": "Acme SaaS",
+      "level": "L2",
+      "profile": "l2",
+      "services": ["l2-app", "postgres-l2", "redis-l2", "mailpit-l2", "internal-api"],
+      "volumes": ["graphql-seclab_pgdata-l2"],
+      "docs": "labs/l2-saas/SCOPE.md",
+      "writeups": "labs/l2-saas/writeups.md",
+      "verify": "tools/l2/verify.py",
+      "challenges": [
+        "Project BOLA",
+        "BFLA admin mutation",
+        "Field-level authz",
+        "Relay node enumeration",
+        "MFA alias batching",
+        "Race condition coupon",
+        "SSRF metadata",
+        "Path traversal upload",
+        "Reset token đoán được",
+        "Mass assignment org"
+      ],
+      "credentials": [
+        { "user": "bob@acme-saas.test", "pass": "bob123" },
+        { "user": "alice@acme-saas.test", "pass": "alice123", "note": "có MFA" }
+      ],
+      "endpoints": [
+        { "label": "GraphQL", "url": "http://localhost:4002/graphql" },
+        { "label": "Mailpit", "url": "http://localhost:8026" }
+      ]
+    },
+    {
+      "id": "l3",
+      "name": "Acme Enterprise Gateway",
+      "level": "L3",
+      "profile": "l3",
+      "services": ["gateway-l3", "identity-api", "admin-api"],
+      "volumes": [],
+      "docs": "labs/l3-enterprise/SCOPE.md",
+      "writeups": "labs/l3-enterprise/writeups.md",
+      "verify": "tools/l3/verify.py",
+      "challenges": [
+        "Federation SDL leak",
+        "Entity IDOR",
+        "Entity type confusion",
+        "Header trust",
+        "Subgraph field authz",
+        "SSRF tới admin API",
+        "Subscription auth bypass"
+      ],
+      "credentials": [{ "user": "bob@acme.test", "pass": "bob123" }],
+      "endpoints": [{ "label": "GraphQL", "url": "http://localhost:4003/graphql" }]
+    },
+    {
+      "id": "case01",
+      "name": "BuildGrid CI case study",
+      "level": "Case 01",
+      "profile": "case01",
+      "services": ["case01-app", "case01-bin", "case01-bot"],
+      "volumes": [],
+      "docs": "labs/case01-ci-secret-exfil/SCOPE.md",
+      "writeups": "labs/case01-ci-secret-exfil/writeups.md",
+      "verify": "tools/case01/verify.py",
+      "challenges": ["One-click exfiltration of protected CI variable"],
+      "credentials": [{ "user": "bob@buildgrid.test", "pass": "bob123" }],
+      "endpoints": [
+        { "label": "GraphQL", "url": "http://localhost:4004/graphql" },
+        { "label": "Request bin", "url": "http://localhost:8030/log" },
+        { "label": "Victim bot", "url": "http://localhost:8031/visit" }
+      ]
+    }
+  ]
+}
